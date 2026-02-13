@@ -30,8 +30,8 @@ const Footer = memo(() => {
                     <h4 className="font-bold text-white mb-6 uppercase tracking-[0.2em] text-xs">Studio</h4>
                     <ul className="space-y-3 text-sm">
                         <li className="flex items-center gap-3"><Phone size={14} className="text-indigo-500" /> 0764191413</li>
-                        <li className="flex items-center gap-3"><Mail size={14} className="text-indigo-500" /> contact@nocturnestudios.com</li>
-                        <li className="flex items-center gap-3"><MapPin size={14} className="text-indigo-500" /> 123 Melody Lane, Music City</li>
+                        <li className="flex items-center gap-3"><Mail size={14} className="text-indigo-500" /> anuhasfer2004@gmail.com</li>
+                        <li className="flex items-center gap-3"><MapPin size={14} className="text-indigo-500" /> no 84/b polwatta minuwangoda</li>
                     </ul>
                 </div>
 
