@@ -6,10 +6,16 @@ import { songs } from "../data/songs";
 
 const Portfolio = () => {
     const [currentTrack, setCurrentTrack] = useState(0);
+    const [activeTrack, setActiveTrack] = useState(0);
     const [isPlaying, setIsPlaying] = useState(false);
     const audioRef = useRef(new Audio());
     const scrollRef = useRef(null);
     const isManualScrolling = useRef(false);
+    const scrollAccumulator = useRef(0);
+    const wheelTimeout = useRef(null);
+
+    // Sync removed to prevent auto-switching on scroll
+    // Users must click to change the active audio track
 
     // Audio Control
     useEffect(() => {
@@ -17,39 +23,82 @@ const Portfolio = () => {
         const handleEnded = () => setIsPlaying(false);
         audio.addEventListener('ended', handleEnded);
 
-        if (currentTrack !== null) {
-            audio.src = songs[currentTrack].file;
+        if (activeTrack !== null && songs[activeTrack]) {
+            audio.src = songs[activeTrack].file;
             if (isPlaying) audio.play().catch(e => console.error("Playback failed:", e));
             else audio.pause();
         }
 
         return () => audio.removeEventListener('ended', handleEnded);
-    }, [currentTrack]);
+    }, [activeTrack]);
 
+    // Playback State Control
     useEffect(() => {
         const audio = audioRef.current;
         if (isPlaying) audio.play().catch(e => console.error("Playback failed:", e));
         else audio.pause();
     }, [isPlaying]);
 
-    // Native Scroll Sync
-    const handleScroll = useCallback(() => {
-        if (isManualScrolling.current) return;
+    // Custom Wheel Handler (Stepped)
+    useEffect(() => {
         const container = scrollRef.current;
         if (!container) return;
 
-        const scrollPos = container.scrollTop;
-        const index = Math.round(scrollPos / 72);
-        if (index !== currentTrack && index >= 0 && index < songs.length) {
-            setCurrentTrack(index);
-        }
+        const handleWheel = (e) => {
+            // Prevent default native scroll propagation to window
+            e.preventDefault();
+
+            if (isManualScrolling.current) return;
+
+            // Reset accumulator if user stopped scrolling for a short time
+            clearTimeout(wheelTimeout.current);
+            wheelTimeout.current = setTimeout(() => {
+                scrollAccumulator.current = 0;
+            }, 100);
+
+            // Accumulate delta
+            scrollAccumulator.current += e.deltaY;
+
+            // Threshold for "Scroll twice to move once" feel
+            const stepThreshold = 40;
+
+            if (Math.abs(scrollAccumulator.current) > stepThreshold) {
+                const direction = scrollAccumulator.current > 0 ? 1 : -1;
+                const nextIndex = Math.min(Math.max(currentTrack + direction, 0), songs.length - 1);
+
+                if (nextIndex !== currentTrack) {
+                    setCurrentTrack(nextIndex);
+                    // Programmatic Scroll
+                    container.scrollTo({
+                        top: nextIndex * 72,
+                        behavior: 'smooth'
+                    });
+                }
+                // Reset accumulator
+                scrollAccumulator.current = 0;
+            }
+        };
+
+        // Attach non-passive listener to allow preventDefault
+        container.addEventListener('wheel', handleWheel, { passive: false });
+
+        return () => {
+            container.removeEventListener('wheel', handleWheel);
+        };
     }, [currentTrack]);
 
     const handlePlay = (index, startPlaying = true) => {
         if (currentTrack === index) {
-            if (startPlaying) setIsPlaying(!isPlaying);
+            // Force active track sync in case of pending debounce
+            if (activeTrack !== index) {
+                setActiveTrack(index);
+                if (startPlaying) setIsPlaying(true);
+            } else {
+                if (startPlaying) setIsPlaying(!isPlaying);
+            }
         } else {
             setCurrentTrack(index);
+            setActiveTrack(index); // Instant update on manual selection
             if (startPlaying) setIsPlaying(true);
 
             isManualScrolling.current = true;
@@ -86,7 +135,7 @@ const Portfolio = () => {
                                 className="w-48 h-48 md:w-64 md:h-64 mx-auto rounded-full bg-black border-[12px] border-white/5 flex items-center justify-center relative shadow-[0_0_50px_rgba(0,0,0,0.5)] cursor-pointer group"
                             >
                                 <motion.div
-                                    animate={{ rotate: isPlaying ? 360 : 0 }}
+                                    animate={{ rotate: (isPlaying && currentTrack === activeTrack) ? 360 : 0 }}
                                     transition={{ duration: 3, repeat: Infinity, ease: "linear" }}
                                     className="absolute inset-0 rounded-full border border-white/10"
                                     style={{ background: "repeating-radial-gradient(circle, #111 0, #111 2px, #000 4px, #000 5px)" }}
@@ -94,8 +143,8 @@ const Portfolio = () => {
 
                                 <div className="w-32 h-32 md:w-44 md:h-44 rounded-full bg-gradient-to-tr from-indigo-600 to-purple-600 flex items-center justify-center z-10 shadow-2xl group-hover:brightness-110 transition-all">
                                     <div className="relative">
-                                        <Play fill="white" className={`w-12 h-12 md:w-16 md:h-16 ml-2 transition-all duration-500 ${isPlaying ? 'opacity-0 scale-50 rotate-90' : 'opacity-100 scale-100 rotate-0'}`} />
-                                        <Pause fill="white" className={`w-12 h-12 md:w-16 md:h-16 absolute top-0 left-0 transition-all duration-500 ${isPlaying ? 'opacity-100 scale-100 rotate-0' : 'opacity-0 scale-50 -rotate-90'}`} />
+                                        <Play fill="white" className={`w-12 h-12 md:w-16 md:h-16 ml-2 transition-all duration-500 ${(isPlaying && currentTrack === activeTrack) ? 'opacity-0 scale-50 rotate-90' : 'opacity-100 scale-100 rotate-0'}`} />
+                                        <Pause fill="white" className={`w-12 h-12 md:w-16 md:h-16 absolute top-0 left-0 transition-all duration-500 ${(isPlaying && currentTrack === activeTrack) ? 'opacity-100 scale-100 rotate-0' : 'opacity-0 scale-50 -rotate-90'}`} />
                                     </div>
                                 </div>
                             </motion.div>
@@ -120,8 +169,7 @@ const Portfolio = () => {
 
                                 <div
                                     ref={scrollRef}
-                                    onScroll={handleScroll}
-                                    className="h-full overflow-y-auto no-scrollbar py-[135px] md:py-[185px] snap-y snap-mandatory"
+                                    className="h-full overflow-hidden py-[135px] md:py-[185px]"
                                     style={{ scrollBehavior: 'smooth' }}
                                 >
                                     {songs.map((track, index) => {
@@ -147,6 +195,12 @@ const Portfolio = () => {
                                                         <motion.div initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} className="flex items-center gap-2">
                                                             <div className="w-1.5 h-1.5 bg-indigo-500 rounded-full animate-pulse" />
                                                             <span className="text-[10px] text-indigo-400 font-black uppercase tracking-widest">Selected</span>
+                                                        </motion.div>
+                                                    )}
+                                                    {(!isCurrent && index === activeTrack && isPlaying) && (
+                                                        <motion.div initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} className="flex items-center gap-2">
+                                                            <div className="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse" />
+                                                            <span className="text-[10px] text-green-400 font-black uppercase tracking-widest">PLAYING</span>
                                                         </motion.div>
                                                     )}
                                                 </div>
