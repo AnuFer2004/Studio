@@ -33,6 +33,19 @@ const Footer = memo(() => {
                         <li className="flex items-center gap-3"><Mail size={14} className="text-indigo-500" /> anuhasfer2004@gmail.com</li>
                         <li className="flex items-center gap-3"><MapPin size={14} className="text-indigo-500" /> no 84/b polwatta minuwangoda</li>
                     </ul>
+
+                    <div className="mt-4 rounded-lg overflow-hidden border border-white/10 h-32 w-full opacity-80 hover:opacity-100 transition-opacity relative z-10">
+                        <iframe
+                            src="https://www.google.com/maps/embed?pb=!1m17!1m12!1m3!1d3958.758315352438!2d79.93822677572464!3d7.153918292850561!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m2!1m1!2zN8KwMDknMTQuMSJOIDc5wrA1NicyNi45IkU!5e0!3m2!1sen!2slk!4v1770958143454!5m2!1sen!2slk"
+                            width="100%"
+                            height="100%"
+                            style={{ border: 0 }}
+                            allowFullScreen=""
+                            loading="lazy"
+                            referrerPolicy="no-referrer-when-downgrade"
+                            title="Studio Location"
+                        />
+                    </div>
                 </div>
 
                 <div>
